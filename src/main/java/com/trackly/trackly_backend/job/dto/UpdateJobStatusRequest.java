@@ -10,4 +10,6 @@ import lombok.Setter;
 public class UpdateJobStatusRequest {
     @NotNull
     private JobStatus status;
+
+    private String reason;
 }

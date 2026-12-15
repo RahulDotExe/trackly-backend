@@ -1,5 +1,6 @@
 package com.trackly.trackly_backend.job.dto;
 
+import com.trackly.trackly_backend.job.enums.JobStatus;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.Getter;
@@ -21,5 +22,10 @@ public class CreateJobRequest {
 
     @Size(max=2000)
     private String notes;
+
+    private JobStatus status;
+
+    @Size(max = 500)
+    private String reason;
 
 }

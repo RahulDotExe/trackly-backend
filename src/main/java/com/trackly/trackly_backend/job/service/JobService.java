@@ -2,19 +2,18 @@ package com.trackly.trackly_backend.job.service;
 
 import com.trackly.trackly_backend.job.dto.CreateJobRequest;
 import com.trackly.trackly_backend.job.dto.JobResponse;
+import com.trackly.trackly_backend.job.dto.UpdateJobStatusRequest;
 import com.trackly.trackly_backend.job.entity.Job;
+import com.trackly.trackly_backend.job.entity.JobStatusHistory;
 import com.trackly.trackly_backend.job.enums.JobStatus;
+import com.trackly.trackly_backend.job.exceptions.JobNotFoundException;
 import com.trackly.trackly_backend.job.repository.JobRepository;
+import com.trackly.trackly_backend.job.repository.JobStatusHistoryRepository;
 import com.trackly.trackly_backend.user.entity.User;
 import com.trackly.trackly_backend.user.repository.UserRepository;
-import jakarta.validation.Valid;
+import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Service;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
 
 import java.util.UUID;
 
@@ -24,12 +23,15 @@ public class JobService {
 
     private final JobRepository jobRepository;
     private final UserRepository userRepository;
+    private final JobStatusHistoryRepository jobStatusHistoryRepository;
 
+    @Transactional
     public JobResponse createJob(UUID userId, CreateJobRequest request){
 
         // Find the authenticated user
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new RuntimeException("User not found"));
+        JobStatus initialStatus = request.getStatus() != null ? request.getStatus(): JobStatus.SAVED;
 
         Job job = Job.builder()
                 .user(user)
@@ -38,10 +40,17 @@ public class JobService {
                 .location(request.getLocation())
                 .jobUrl(request.getJobUrl())
                 .notes(request.getNotes())
-                .status(JobStatus.SAVED)
+                .status(initialStatus)
                 .build();
 
             Job savedJob = jobRepository.save(job);
+        JobStatusHistory history = new JobStatusHistory();
+            history.setJob(savedJob);
+            history.setPreviousStatus(null);
+            history.setNewStatus(initialStatus);
+            history.setReason(request.getReason());
+
+            jobStatusHistoryRepository.save(history);
 
         return JobResponse.builder()
                 .id(savedJob.getId())
@@ -58,6 +67,47 @@ public class JobService {
 
 
     }
+    @Transactional
+    public JobResponse updateJobStatus(UUID jobId, UUID userId, UpdateJobStatusRequest request){
+        // 1. Find job belonging to the authenticated user
+        Job job = jobRepository.findByIdAndUserId(jobId, userId)
+                .orElseThrow(() -> new JobNotFoundException());
+
+        // 2. Capture the existing status
+        JobStatus previousStatus = job.getStatus();
+
+        // 3. Check whether the status has actually changed
+        if (previousStatus != request.getStatus()) {
+
+            // 4. Update the current job status
+            job.setStatus(request.getStatus());
+
+            // 5. Create a history record
+            JobStatusHistory history = new JobStatusHistory();
+            history.setJob(job);
+            history.setPreviousStatus(previousStatus);
+            history.setNewStatus(request.getStatus());
+            history.setReason(request.getReason());
+
+            // 6. Save the history record
+            jobStatusHistoryRepository.save(history);
+        }
+
+        // We'll add the JobResponse mapping here later.
+        return JobResponse.builder()
+                .id(job.getId())
+                .companyName(job.getCompanyName())
+                .jobTitle(job.getJobTitle())
+                .location(job.getLocation())
+                .status(job.getStatus())
+                .jobUrl(job.getJobUrl())
+                .notes(job.getNotes())
+                .createdAt(job.getCreatedAt())
+                .updatedAt(job.getUpdatedAt())
+                .appliedAt(job.getAppliedAt())
+                .build();
+    }
+
 
 
 
