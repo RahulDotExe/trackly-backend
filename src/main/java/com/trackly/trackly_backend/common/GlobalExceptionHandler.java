@@ -1,5 +1,6 @@
 package com.trackly.trackly_backend.common;
 
+import com.trackly.trackly_backend.job.exceptions.JobNotFoundException;
 import com.trackly.trackly_backend.user.exceptions.EmailAlreadyExistsException;
 import com.trackly.trackly_backend.user.exceptions.InvalidCredentialsException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -62,5 +63,19 @@ public class GlobalExceptionHandler {
         return new ResponseEntity<>(error,HttpStatus.UNAUTHORIZED);
     }
 
+    @ExceptionHandler(JobNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleJobNotFound(
+            JobNotFoundException ex,
+            HttpServletRequest request
+    ){
+        ErrorResponse error = new ErrorResponse(
+                LocalDateTime.now(),
+                HttpStatus.NOT_FOUND.value(),
+                "Not Found",
+                ex.getMessage(),
+                request.getRequestURI()
+        );
+        return new ResponseEntity<>(error,HttpStatus.NOT_FOUND);
+    }
 
 }
