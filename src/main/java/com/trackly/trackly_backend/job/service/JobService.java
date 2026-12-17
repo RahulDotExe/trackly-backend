@@ -1,6 +1,7 @@
 package com.trackly.trackly_backend.job.service;
 
 import com.trackly.trackly_backend.job.dto.CreateJobRequest;
+import com.trackly.trackly_backend.job.dto.JobPageResponse;
 import com.trackly.trackly_backend.job.dto.JobResponse;
 import com.trackly.trackly_backend.job.dto.UpdateJobStatusRequest;
 import com.trackly.trackly_backend.job.entity.Job;
@@ -11,6 +12,8 @@ import com.trackly.trackly_backend.job.repository.JobRepository;
 import com.trackly.trackly_backend.job.repository.JobStatusHistoryRepository;
 import com.trackly.trackly_backend.user.entity.User;
 import com.trackly.trackly_backend.user.repository.UserRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -52,18 +55,8 @@ public class JobService {
 
             jobStatusHistoryRepository.save(history);
 
-        return JobResponse.builder()
-                .id(savedJob.getId())
-                .companyName(savedJob.getCompanyName())
-                .jobTitle(savedJob.getJobTitle())
-                .location(savedJob.getLocation())
-                .status(savedJob.getStatus())
-                .jobUrl(savedJob.getJobUrl())
-                .notes(savedJob.getNotes())
-                .createdAt(savedJob.getCreatedAt())
-                .updatedAt(savedJob.getUpdatedAt())
-                .appliedAt(savedJob.getAppliedAt())
-                .build();
+        return  toResponse(savedJob);
+
 
 
     }
@@ -94,19 +87,54 @@ public class JobService {
         }
 
         // We'll add the JobResponse mapping here later.
+        return  toResponse(job);
+    }
+
+    private JobResponse toResponse(Job job){
         return JobResponse.builder()
                 .id(job.getId())
                 .companyName(job.getCompanyName())
                 .jobTitle(job.getJobTitle())
+                .jobUrl(job.getJobUrl())
                 .location(job.getLocation())
                 .status(job.getStatus())
-                .jobUrl(job.getJobUrl())
                 .notes(job.getNotes())
                 .createdAt(job.getCreatedAt())
-                .updatedAt(job.getUpdatedAt())
                 .appliedAt(job.getAppliedAt())
+                .updatedAt(job.getUpdatedAt())
                 .build();
     }
+
+    public JobPageResponse getJobs(
+            UUID userId,
+            JobStatus status,
+            Pageable pageable){
+
+        Page<Job> jobs = (status == null)
+                ? jobRepository.findByUserId(userId, pageable)
+                : jobRepository.findByUserIdAndStatus(userId, status, pageable);
+
+              Page<JobResponse> jobResponses=   jobs.map(this::toResponse);
+
+              return toJobPageResponse(jobResponses);
+
+    }
+
+    private JobPageResponse toJobPageResponse(Page<JobResponse> page){
+        return JobPageResponse.builder()
+                .content(page.getContent())
+                .pageNumber(page.getNumber())
+                .pageSize(page.getSize())
+                .totalPages(page.getTotalPages())
+                .totalElements(page.getTotalElements())
+                .first(page.isFirst())
+                .last(page.isLast())
+                .hasNext(page.hasNext())
+                .hasPrevious(page.hasPrevious())
+                .build();
+
+    }
+
 
 
 
